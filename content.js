@@ -6,7 +6,18 @@
   let observer;
   let scanScheduled = false;
 
-  const normalize = (s) => (s || '').toString().trim().toLowerCase();
+  const normalize = (s) =>
+    (s || '')
+      .toString()
+      .normalize('NFKC')
+      // remove zero-width and BOM-like invisibles
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      // convert non-breaking spaces used by hh.ru to regular spaces
+      .replace(/[\u00A0\u202F]/g, ' ')
+      // collapse all whitespace to single spaces
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
 
   function shouldBlock(name) {
     const n = normalize(name);
