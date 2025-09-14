@@ -14,18 +14,40 @@
     return blocked.some((b) => n.includes(normalize(b)));
   }
 
+  function getHideTarget(cardEl) {
+    const parent = cardEl && cardEl.parentElement;
+    // In Magritte redesign, a sibling border element is rendered next to the card.
+    // Hide the common wrapper if it contains the border element to avoid empty borders.
+    if (parent && parent.querySelector && parent.querySelector('[class*="magritte-border-element"]')) {
+      return parent;
+    }
+    return cardEl;
+  }
+
+  function clearHiddenFlags(el) {
+    if (!el) return;
+    if (el.dataset && el.dataset.hhEmployerFiltered === '1') {
+      el.style.display = '';
+      delete el.dataset.hhEmployerFiltered;
+    }
+  }
+
   function scan(root = document) {
     const cards = root.querySelectorAll(CARD_SELECTOR);
     for (const card of cards) {
       const employerEl = card.querySelector(EMPLOYER_SELECTOR);
       const employerName = employerEl ? employerEl.textContent : '';
       const hide = shouldBlock(employerName);
+      const target = getHideTarget(card);
       if (hide) {
-        card.style.display = 'none';
-        card.dataset.hhEmployerFiltered = '1';
-      } else if (card.dataset.hhEmployerFiltered === '1') {
-        card.style.display = '';
-        delete card.dataset.hhEmployerFiltered;
+        if (target) {
+          target.style.display = 'none';
+          target.dataset.hhEmployerFiltered = '1';
+        }
+      } else {
+        // Unhide either the card or its wrapper if previously hidden.
+        clearHiddenFlags(card);
+        clearHiddenFlags(target);
       }
     }
   }
@@ -50,8 +72,11 @@
             const employerEl = node.querySelector(EMPLOYER_SELECTOR);
             const employerName = employerEl ? employerEl.textContent : '';
             if (shouldBlock(employerName)) {
-              node.style.display = 'none';
-              node.dataset.hhEmployerFiltered = '1';
+              const target = getHideTarget(node);
+              if (target) {
+                target.style.display = 'none';
+                target.dataset.hhEmployerFiltered = '1';
+              }
             }
           } else if (node.querySelector && node.querySelector(CARD_SELECTOR)) {
             scheduleScan(node);
@@ -89,4 +114,3 @@
     loadAndInit();
   }
 })();
-
