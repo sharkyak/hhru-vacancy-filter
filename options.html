@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Фильтр работодателей HH.ru — Настройки</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>Фильтр работодателей HH.ru</h1>
+      <p>
+        Скрывать карточки вакансий, если название работодателя содержит одну из строк ниже.
+        Введите по одному названию на строку.
+      </p>
+
+      <label for="list" class="label">Список работодателей (по одному в строке)</label>
+      <textarea id="list" class="textarea" rows="12" placeholder="Например:
+СберМаркетинг
+Декартус
+TravelLine
+Компания 7Tech
+Риверстарт
+Rusprofile"></textarea>
+
+      <div class="actions">
+        <button id="save" class="button">Сохранить</button>
+        <span id="status" class="status" aria-live="polite"></span>
+      </div>
+    </main>
+
+    <script src="options.js"></script>
+  </body>
+  </html>
+
