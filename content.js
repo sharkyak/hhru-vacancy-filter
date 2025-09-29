@@ -1,10 +1,12 @@
 (() => {
   const CARD_SELECTOR = '[data-qa="vacancy-serp__vacancy"]';
   const EMPLOYER_SELECTOR = '[data-qa="vacancy-serp__vacancy-employer-text"]';
+  const PERIODIC_SCAN_INTERVAL_MS = 10000;
 
   let blocked = [];
   let observer;
   let scanScheduled = false;
+  let periodicScanId;
 
   const normalize = (s) =>
     (s || '')
@@ -106,6 +108,10 @@
         : [];
       scan();
       startObserver();
+      if (periodicScanId) clearInterval(periodicScanId);
+      periodicScanId = setInterval(() => {
+        scan();
+      }, PERIODIC_SCAN_INTERVAL_MS);
     });
   }
 
