@@ -1,4 +1,7 @@
 (() => {
+  const STORAGE_LEGACY_KEY = 'blockedEmployers';
+  const STORAGE_CHUNK_COUNT_KEY = 'blockedEmployersChunkCount';
+  const STORAGE_CHUNK_KEY_PREFIX = 'blockedEmployersChunk_';
   const CARD_SELECTOR = '[data-qa="vacancy-serp__vacancy"]';
   const EMPLOYER_SELECTOR = '[data-qa="vacancy-serp__vacancy-employer-text"]';
   const PERIODIC_SCAN_INTERVAL_MS = 10000;
@@ -7,6 +10,47 @@
   let observer;
   let scanScheduled = false;
   let periodicScanId;
+
+  function sanitizeList(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .map((item) => (typeof item === 'string' ? item : String(item || '')))
+      .filter((item) => item.length > 0);
+  }
+
+  function loadBlockedEmployers(callback) {
+    chrome.storage.sync.get(
+      { [STORAGE_LEGACY_KEY]: [], [STORAGE_CHUNK_COUNT_KEY]: 0 },
+      (res) => {
+        if (chrome.runtime.lastError) {
+          callback([], chrome.runtime.lastError);
+          return;
+        }
+
+        const chunkCount = Number(res[STORAGE_CHUNK_COUNT_KEY]) || 0;
+        if (chunkCount <= 0) {
+          callback(sanitizeList(res[STORAGE_LEGACY_KEY]));
+          return;
+        }
+
+        const chunkKeys = Array.from({ length: chunkCount }, (_, idx) => STORAGE_CHUNK_KEY_PREFIX + idx);
+        chrome.storage.sync.get(chunkKeys, (chunkRes) => {
+          if (chrome.runtime.lastError) {
+            callback([], chrome.runtime.lastError);
+            return;
+          }
+
+          const aggregated = [];
+          for (const key of chunkKeys) {
+            const chunk = chunkRes[key];
+            if (!Array.isArray(chunk)) continue;
+            aggregated.push(...sanitizeList(chunk));
+          }
+          callback(aggregated);
+        });
+      }
+    );
+  }
 
   const normalize = (s) =>
     (s || '')
@@ -102,10 +146,11 @@
   }
 
   function loadAndInit() {
-    chrome.storage.sync.get({ blockedEmployers: [] }, (res) => {
-      blocked = Array.isArray(res.blockedEmployers)
-        ? res.blockedEmployers.filter(Boolean)
-        : [];
+    loadBlockedEmployers((list, err) => {
+      if (err) {
+        console.error('Не удалось загрузить список работодателей для фильтрации', err);
+      }
+      blocked = Array.isArray(list) ? list.filter(Boolean) : [];
       scan();
       startObserver();
       if (periodicScanId) clearInterval(periodicScanId);
@@ -117,12 +162,28 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync') return;
-    if (changes.blockedEmployers) {
-      blocked = Array.isArray(changes.blockedEmployers.newValue)
-        ? changes.blockedEmployers.newValue.filter(Boolean)
-        : [];
-      scan();
+    let relevant = false;
+    if (STORAGE_LEGACY_KEY in changes || STORAGE_CHUNK_COUNT_KEY in changes) {
+      relevant = true;
+    } else {
+      for (const key of Object.keys(changes)) {
+        if (key.startsWith(STORAGE_CHUNK_KEY_PREFIX)) {
+          relevant = true;
+          break;
+        }
+      }
     }
+
+    if (!relevant) return;
+
+    loadBlockedEmployers((list, err) => {
+      if (err) {
+        console.error('Не удалось обновить список работодателей', err);
+        return;
+      }
+      blocked = Array.isArray(list) ? list.filter(Boolean) : [];
+      scan();
+    });
   });
 
   if (document.readyState === 'loading') {
